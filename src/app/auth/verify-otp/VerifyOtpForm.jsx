@@ -1,0 +1,274 @@
+"use client";
+import React, { useState, useRef, useEffect, useTransition } from "react";
+import Images from "@/assets/Requirements/Requirements";
+import Link from "next/link";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { toast } from "react-hot-toast";
+import { verifyOtp, resendOtp, getOtpExpiryTime } from "@/actions/user";
+import { useSearchParams } from "next/navigation";
+
+function VerifyOtpForm() {
+  const params = useSearchParams();
+  const id = params.get("id");
+  const mode = params.get("mode");
+  const inputRefs = useRef([]);
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [resendOtpLoading, setResendOtpLoading] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(Number);
+  const endTimeRef = useRef(null);
+  const frameRef = useRef(null);
+
+  const length = 6;
+  const [otp, setOtp] = useState(new Array(length).fill(""));
+
+  // countdown timer for otp
+  const startTimer = (expiryInMs) => {
+    endTimeRef.current = expiryInMs;
+
+    const tick = () => {
+      const now = Date.now();
+      const remaining = Math.round((endTimeRef.current - now) / 1000);
+
+      if (remaining <= 0) {
+        setTimeLeft(0);
+        cancelAnimationFrame(frameRef.current);
+        return;
+      }
+
+      setTimeLeft(remaining);
+      frameRef.current = requestAnimationFrame(tick);
+    };
+
+    tick();
+  };
+
+  const formatTime = (seconds) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+  };
+
+  useEffect(() => {
+    return () => {
+      if (frameRef.current) cancelAnimationFrame(frameRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (inputRefs.current[0]) {
+      inputRefs.current[0].focus();
+    }
+
+    const getOtpExpiry = async () => {
+      try {
+        const res = await getOtpExpiryTime({
+          id,
+        });
+        if (res?.success) {
+          startTimer(res.otpExpiresAt);
+        } else {
+          return toast.error(res?.error);
+        }
+      } catch (error) {
+        toast.error(error.message);
+      }
+    };
+
+    getOtpExpiry();
+  }, []);
+
+  const handlePaste = async (index, e) => {
+    const pastedContent = await navigator.clipboard.readText();
+    console.log(pastedContent);
+
+    const newOtp = [...otp];
+
+    for (let i = 0; i < pastedContent.length; i++) {
+      if (index < length) {
+        newOtp[index] = pastedContent[i];
+        if (index < length - 1) {
+          index++;
+        }
+      }
+    }
+
+    setOtp(newOtp);
+
+    console.log(index);
+
+    inputRefs.current[index].focus();
+  };
+
+  const handleChange = (index, e) => {
+    const value = e.target.value;
+    // if (isNaN(value)) return;
+
+    const newOtp = [...otp];
+    // allow only one input
+    newOtp[index] = value.substring(value.length - 1);
+    setOtp(newOtp);
+
+    // submit trigger
+    const combinedOtp = newOtp.join("");
+    // if (combinedOtp.length === length) handleSubmit();
+
+    // Move to next input if current field is filled
+    if (value && index < length - 1 && inputRefs.current[index + 1]) {
+      inputRefs.current[index + 1].focus();
+    }
+  };
+
+  const handleClick = (index) => {
+    inputRefs.current[index].setSelectionRange(1, 1);
+
+    // optional
+    if (index > 0 && !otp[index - 1]) {
+      inputRefs.current[otp.indexOf("")].focus();
+    }
+  };
+
+  const handleKeyDown = (index, e) => {
+    if (
+      e.key === "Backspace" &&
+      !otp[index] &&
+      index > 0 &&
+      inputRefs.current[index - 1]
+    ) {
+      // Move focus to the previous input field on backspace
+      inputRefs.current[index - 1].focus();
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setResendOtpLoading(true);
+
+    try {
+      const res = await resendOtp({ id });
+      if (res?.success) {
+        startTimer(res.otpExpiresAt);
+        setOtp(Array(length).fill(""));
+
+        return toast.success("OTP sent to email successfully");
+      } else {
+        return toast.error(res?.error);
+      }
+    } catch (error) {
+      toast.error("Something went wrong");
+    } finally {
+      setResendOtpLoading(false);
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e?.preventDefault();
+    if (otp.some((el) => el === "")) {
+      return toast.error("Please fill all the fields");
+    }
+    try {
+      startTransition(async () => {
+        const enteredOtp = otp.join("");
+        const currentDateTime = new Date();
+        const res = await verifyOtp({
+          enteredOtp,
+          id,
+          currentDateTime: new Date(),
+        });
+        if (res?.success) {
+          setOtp(Array(length).fill(""));
+          toast.success("OTP verified successfully");
+          if (mode) {
+            return router.push(`/auth/change-password?id=${id}`);
+          }
+          router.push("/");
+        } else {
+          toast.error(res?.error);
+        }
+      });
+    } catch (error) {
+      toast.error("Something went wrong");
+    }
+  };
+
+  return (
+    <div className="w-full">
+      <div className="flex justify-center">
+        <div className="sm:w-2/4 sm:block hidden">
+          <div className="flex sticky top-0 h-screen items-center bg-custom-purple justify-center px-3">
+            <Image
+              src={Images.Logo}
+              className="4K-devive:h-[200px] 2K-devive:h-[150px] md:h-[100px] lg:h-[130px]"
+              alt=""
+            />
+          </div>
+        </div>
+        <div className="bg-white sm:w-2/4 p-5 py-[60px]">
+          <div className="bg-secondary-color flex-shrink h-[120px] rounded-xl p-3">
+            <p className="text-gray-400 text-xs mb-1 px-3">Hello There,</p>
+            <p className="text-white text-sm px-3">Wellcome Back,</p>
+          </div>
+          <div className="mt-8 flex flex-col gap-4">
+            <div>
+              <p className="text-sm font-bold">Linkers Cart OTP verification</p>
+              <p className="text-sm mt-1 text-gray-700">
+                OTP has been sent to your email, enter here to verify
+              </p>
+            </div>
+          </div>
+
+          <form className="space-y-6" onSubmit={handleSubmit}>
+            <div className="flex gap-[10px] justify-center mt-10">
+              {otp.map((value, index) => {
+                return (
+                  <input
+                    key={index}
+                    type="text"
+                    ref={(input) => (inputRefs.current[index] = input)}
+                    value={value}
+                    onChange={(e) => handleChange(index, e)}
+                    onClick={() => handleClick(index)}
+                    onKeyDown={(e) => handleKeyDown(index, e)}
+                    onPaste={(e) => handlePaste(index, e)}
+                    className=" w-[60px] h-[60px] p-2 bg-white border border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6D62FF] focus:border-blue-100 text-center"
+                  />
+                );
+              })}
+            </div>
+
+            <div className="mt-8 text-center">
+              <div className="text-gray-600">
+                Didn't received otp via email?
+                <button
+                  type="button"
+                  className="text-teal-600 hover:text-teal-700 border-0 font-medium cursor-pointer disabled:cursor-not-allowed "
+                  onClick={handleResendOtp}
+                  disabled={resendOtpLoading}
+                >
+                  Resend
+                </button>
+              </div>
+            </div>
+
+            <div className="text-gray-600">
+              {" "}
+              {timeLeft > 0
+                ? `OTP expires in: ${formatTime(timeLeft)}`
+                : "OTP expired"}
+            </div>
+
+            <button
+              type="submit"
+              className="w-full bg-[#6D62FF] hover:bg-[#8f87ff] cursor-pointer text-white font-semibold py-3 px-4 rounded-lg transition-colors disabled:cursor-not-allowed disabled:bg-[#8f87ff]"
+              disabled={pending}
+            >
+              Verify
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default VerifyOtpForm;

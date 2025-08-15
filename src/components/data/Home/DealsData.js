@@ -1,0 +1,32 @@
+export const products = [
+    {
+        title: "Galaxy S23 Ultra",
+        price: "$899.00",
+        oldPrice: "$975.00",
+        description: "Free Shipping 20km Radius",
+        buttonText: "Shop now",
+        image: "//aceno-camping-tech.myshopify.com/cdn/shop/files/aceno-tech-21-min.jpg?v=1732333773&amp;width=912",
+        textColor: "text-white",
+        priceColor: "text-[#7FDB4F]",
+    },
+    {
+        title: "Galaxy Z Fold4",
+        price: "$899.00",
+        oldPrice: "$975.00",
+        description: "Save 20% On Today's",
+        buttonText: "Shop now",
+        image: "//aceno-camping-tech.myshopify.com/cdn/shop/files/aceno-tech-21-min.jpg?v=1732333773&amp;width=912",
+        textColor: "text-white",
+        priceColor: "text-[#0099FF]",
+    },
+    {
+        title: "iPhone 16 Pro Max",
+        price: "From $1,199.00",
+        oldPrice: null,
+        description: "Top Quality Products",
+        buttonText: "Order now",
+        image: "//aceno-camping-tech.myshopify.com/cdn/shop/files/aceno-tech-21-min.jpg?v=1732333773&amp;width=912",
+        textColor: "text-white",
+        priceColor: "text-[#A8FF00]",
+    },
+];
